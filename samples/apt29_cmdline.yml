@@ -1,0 +1,25 @@
+title: "APT29 (Cozy Bear) Suspicious Command-Line Activity"
+id: "example-apt29-suspicious-cmdline"
+description: >
+  Detects command-line activity that may be indicative of operations associated with APT29,
+  a threat group also known as Cozy Bear. This rule looks for command lines containing
+  keywords like "APT29" or "CozyBear". Adjust the patterns as needed.
+status: experimental
+author: "Your Name"
+date: "2025/03/21"
+logsource:
+  product: windows
+  service: sysmon
+detection:
+  selection:
+    CommandLine|contains:
+      - "APT29"
+      - "CozyBear"
+  condition: selection
+fields:
+  - CommandLine
+  - Image
+  - ParentImage
+falsepositives:
+  - Legitimate administrative tools or testing activities
+level: high

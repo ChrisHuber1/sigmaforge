@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SigmaForge — Sigma to SIEM Query Converter</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header>
+    <div class="logo"><span class="a">SIGMA</span><span class="b">FORGE</span></div>
+    <span class="tagline">Sigma → SIEM query converter · self-hosted, powered by pySigma</span>
+    <div class="controls">
+      <button class="ghost" id="loadExample">Load example</button>
+      <select id="platform" title="Target platform"></select>
+      <input id="table" type="text" placeholder="Table (KQL, optional)" class="hidden" />
+      <button class="translate" id="translate">Translate →</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="pane">
+      <div class="pane-head"><span>Sigma Rule (YAML)</span><span id="ruleLang" class="badge">Sigma</span></div>
+      <textarea id="input" spellcheck="false" placeholder="Paste a Sigma rule here..."></textarea>
+    </section>
+    <section class="pane">
+      <div class="pane-head">
+        <span id="outLabel">Query</span>
+        <button class="ghost" id="copy" title="Copy to clipboard">Copy</button>
+      </div>
+      <div class="notices" id="notices"></div>
+      <pre class="output empty" id="output">Select a platform and click Translate.</pre>
+    </section>
+  </main>
+
+  <footer>
+    SigmaForge · replaces Uncoder.io free Sigma→query translation · API: <code>POST /api/convert</code>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

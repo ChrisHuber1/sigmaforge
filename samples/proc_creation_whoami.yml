@@ -1,0 +1,11 @@
+title: Suspicious Whoami Execution
+id: 79ce34ca-af29-4c2a-9f7a-9c8f8b2d0e11
+status: test
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection:
+    Image|endswith: '\whoami.exe'
+  condition: selection
+level: medium

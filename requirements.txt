@@ -1,0 +1,23 @@
+# SigmaForge dependencies (Python 3.13)
+# Core conversion engine
+pySigma==1.4.0
+
+# Backends (target query languages)
+pysigma-backend-splunk==2.1.0
+pySigma-backend-kusto==1.0.1          # Microsoft Sentinel + Defender XDR (KQL)
+pySigma-backend-elasticsearch==2.1.0  # Elasticsearch Lucene / ECS
+
+# Field-mapping pipelines
+pysigma-pipeline-sysmon==2.0.0
+pysigma-pipeline-windows==2.0.0
+
+# Web API
+fastapi==0.139.0
+uvicorn[standard]==0.51.0
+PyYAML==6.0.3
+
+# NOTE: pySigma-backend-qradar-aql is intentionally omitted. Its v0.3.2 pins
+# pysigma<0.12, which is incompatible with the modern pySigma (1.x) required by
+# the Splunk/Kusto/Elastic backends above -- they cannot coexist in one env on
+# ANY OS. (It also pins regex==2023.12.25: no py3.13 wheel, fails to build on
+# Windows/MSVC.) Run QRadar as a separate pinned microservice if needed.
