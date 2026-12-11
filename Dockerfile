@@ -9,8 +9,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 # Install deps first for layer caching
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# requirements.lock pins every package (including transitive ones) by hash.
+COPY requirements.lock .
+RUN pip install --no-cache-dir --require-hashes -r requirements.lock
 
 # App code
 COPY backend/ ./backend/
@@ -24,6 +25,8 @@ USER sigmaforge
 EXPOSE 8807
 
 # For public exposure set at least:
+#   -e SIGMAFORGE_ALLOWED_HOSTS=sigma.example.com   (the app only answers for
+#      localhost / 127.0.0.1 unless told which hostnames it is served under)
 #   -e SIGMAFORGE_CORS_ORIGINS=https://sigma.example.com
 #   -e SIGMAFORGE_TRUST_PROXY=1   (if behind a reverse proxy)
 # and terminate TLS + apply request timeouts at the proxy.

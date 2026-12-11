@@ -10,7 +10,8 @@ sys.path.insert(0, str(ROOT))
 from backend.main import app  # noqa: E402
 from backend import config  # noqa: E402
 
-client = TestClient(app)
+# The app only answers for allow-listed Host headers (localhost by default).
+client = TestClient(app, base_url="http://localhost")
 APT29 = (ROOT / "samples" / "apt29_cmdline.yml").read_text(encoding="utf-8")
 
 
@@ -118,3 +119,73 @@ def test_client_ip_uses_rightmost_hop_when_proxy_trusted(monkeypatch):
     )
     # Rightmost = the hop our trusted proxy observed; leftmost is client-spoofable.
     assert _client_ip(req) == "9.9.9.9"
+
+
+# --- Host header allowlist (DNS-rebinding protection) -------------------------
+def test_unknown_host_header_rejected():
+    r = client.get("/api/health", headers={"Host": "evil.example:8807"})
+    assert r.status_code == 400
+    assert r.json()["error"] == "Invalid Host header."
+
+
+def test_unknown_host_cannot_convert_or_load_frontend():
+    hdr = {"Host": "rebind.attacker.test"}
+    assert client.post(
+        "/api/convert", json={"rule": APT29, "platform": "splunk"}, headers=hdr
+    ).status_code == 400
+    assert client.get("/", headers=hdr).status_code == 400
+
+
+def test_loopback_hosts_allowed():
+    for host in ("localhost:8807", "127.0.0.1:8807", "127.0.0.1", "[::1]:8807", "LOCALHOST"):
+        assert client.get("/api/health", headers={"Host": host}).status_code == 200, host
+
+
+def test_host_lookalikes_rejected():
+    for host in ("localhost.evil.example", "127.0.0.1.evil.example", "evil.example#localhost", ""):
+        assert client.get("/api/health", headers={"Host": host}).status_code == 400, host
+
+
+def test_host_check_can_be_widened(monkeypatch):
+    monkeypatch.setattr(config, "ALLOWED_HOSTS", frozenset({"sigma.example.com"}))
+    assert client.get("/api/health", headers={"Host": "sigma.example.com"}).status_code == 200
+    assert client.get("/api/health", headers={"Host": "localhost"}).status_code == 400
+    monkeypatch.setattr(config, "ALLOWED_HOSTS", frozenset({"*"}))
+    assert client.get("/api/health", headers={"Host": "anything.example"}).status_code == 200
+
+
+# --- Cross-site request shapes -------------------------------------------------
+def test_non_json_content_type_rejected():
+    # A cross-site page can only send these content types without a preflight.
+    import json as _json
+
+    body = _json.dumps({"rule": APT29, "platform": "splunk"})
+    for ct in ("text/plain", "application/x-www-form-urlencoded"):
+        r = client.post("/api/convert", content=body, headers={"Content-Type": ct})
+        assert r.status_code == 422, ct
+
+
+# --- Table name validation ------------------------------------------------------
+def test_table_injection_rejected_400():
+    proc = (ROOT / "samples" / "proc_creation_whoami.yml").read_text(encoding="utf-8")
+    for bad in ("X | take 1 //", "T\nunion *", "a;b", "DeviceProcessEvents ", "1abc", "a-b"):
+        r = client.post(
+            "/api/convert", json={"rule": proc, "platform": "defender", "table": bad}
+        )
+        if bad.strip() == "DeviceProcessEvents":
+            assert r.status_code == 200          # surrounding whitespace is trimmed
+        else:
+            assert r.status_code == 400, bad
+            assert "table name" in r.json()["error"].lower()
+
+
+# --- Regex denial of service in the id sanitizer -------------------------------
+def test_id_line_with_long_whitespace_run_is_fast():
+    import time
+
+    rule = "title: t\nid:" + " " * 30000 + 'a"b"c\n' + APT29.split("\n", 2)[2]
+    start = time.perf_counter()
+    r = client.post("/api/convert", json={"rule": rule, "platform": "splunk"})
+    elapsed = time.perf_counter() - start
+    assert elapsed < 2.0, f"sanitizer took {elapsed:.1f}s"
+    assert r.status_code in (200, 400)

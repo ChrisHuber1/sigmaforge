@@ -110,3 +110,50 @@ def test_overlong_condition_rejected():
     with pytest.raises(ConversionError) as exc:
         convert(rule, "splunk")
     assert "too long" in str(exc.value).lower()
+
+
+# --- id sanitizer: linear time and unchanged behaviour ------------------------
+def test_sanitize_is_linear_on_whitespace_runs():
+    import time
+
+    for payload in ('a"b"c', '"', "x" * 10 + '"' * 10, ""):
+        text = "id:" + " " * 32000 + payload
+        start = time.perf_counter()
+        sanitize_rule(text)
+        assert time.perf_counter() - start < 0.5, repr(payload)
+
+
+def test_sanitize_id_forms():
+    uuid = "79ce34ca-af29-4c2a-9f7a-9c8f8b2d0e11"
+    for line in (f"id: {uuid}", f'id: "{uuid}"', f"id: '{uuid}'", f"id:   {uuid}   "):
+        clean, warns = sanitize_rule(line)
+        assert uuid in clean and warns == [], line
+    for line in ("id: my-slug", 'id: "my-slug"', "id: 'my-slug'", '  id: a"b"c'):
+        clean, warns = sanitize_rule("title: t\n" + line)
+        assert "id:" not in clean and len(warns) == 1, line
+    # Not id lines: left alone.
+    for line in ("id:", "identifier: x", "- id: my-slug", "title: id: x"):
+        clean, warns = sanitize_rule(line)
+        assert clean == line and warns == [], line
+
+
+def test_sanitize_warning_truncates_long_ids():
+    _, warns = sanitize_rule("id: " + "z" * 5000)
+    assert len(warns[0]) < 300
+
+
+# --- table name validation -----------------------------------------------------
+def test_table_name_must_be_identifier():
+    for bad in ("X | take 1 //", "T\nunion *", "a b", "a.b", "tbl;", "9x", "名前"):
+        with pytest.raises(ConversionError, match="table name"):
+            convert(PROC, "defender", bad)
+
+
+def test_table_name_valid_forms_accepted():
+    for good in ("DeviceProcessEvents", "  DeviceProcessEvents  ", "Custom_Table_CL", "_t1"):
+        q = convert(PROC, "defender", good)["queries"][0]
+        assert q.startswith(good.strip()), good
+
+
+def test_blank_table_treated_as_none():
+    assert convert(PROC, "defender", "   ")["queries"]

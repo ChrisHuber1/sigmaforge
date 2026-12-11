@@ -1,3 +1,4 @@
 # Shell scripts must keep LF endings or they fail on Linux ("bad interpreter").
 *.sh text eol=lf
 *.bat text eol=crlf
+requirements.lock text eol=lf
