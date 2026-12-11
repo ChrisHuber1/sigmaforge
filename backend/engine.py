@@ -143,7 +143,27 @@ def _precheck_complexity(yaml_text: str) -> None:
 _UUID_RE = re.compile(
     r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
 )
-_ID_LINE_RE = re.compile(r'^\s*id:\s*"?([^"\n]+?)"?\s*$')
+# KQL table identifiers only: letters, digits, underscore. The table is written
+# verbatim at the start of the generated query, so anything else (pipes,
+# newlines, comments) would let the caller rewrite the query.
+_TABLE_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+
+
+def _id_value(line: str) -> str | None:
+    """
+    Return the value of an `id:` line, or None if the line is not one.
+
+    Plain string operations on purpose: an earlier regex here had three
+    overlapping whitespace quantifiers and backtracked cubically on a long run
+    of spaces, which let one small request stall the whole process.
+    """
+    stripped = line.strip()
+    if not stripped.startswith("id:"):
+        return None
+    value = stripped[3:].strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+        value = value[1:-1].strip()
+    return value or None
 
 
 def sanitize_rule(yaml_text: str) -> tuple[str, list[str]]:
@@ -157,10 +177,10 @@ def sanitize_rule(yaml_text: str) -> tuple[str, list[str]]:
     warnings: list[str] = []
     out_lines: list[str] = []
     for line in yaml_text.splitlines():
-        m = _ID_LINE_RE.match(line)
-        if m and not _UUID_RE.fullmatch(m.group(1).strip()):
+        value = _id_value(line)
+        if value is not None and not _UUID_RE.fullmatch(value):
             warnings.append(
-                f"Dropped non-UUID rule id '{m.group(1).strip()}' "
+                f"Dropped non-UUID rule id '{value[:80]}' "
                 "(Sigma requires a UUID; id is metadata only and does not affect the query)."
             )
             continue
@@ -183,6 +203,14 @@ def convert(yaml_text: str, platform_key: str, query_table: str | None = None) -
     if not yaml_text or not yaml_text.strip():
         raise ConversionError("No Sigma rule provided. Paste a rule in the left pane.")
 
+    if query_table is not None:
+        query_table = query_table.strip() or None
+    if query_table and not _TABLE_RE.fullmatch(query_table):
+        raise ConversionError(
+            "Invalid table name. Use letters, digits and underscores only "
+            "(e.g. DeviceProcessEvents)."
+        )
+
     # Gate on complexity / alias bombs before any expensive parsing.
     _precheck_complexity(yaml_text)
 
@@ -203,7 +231,7 @@ def convert(yaml_text: str, platform_key: str, query_table: str | None = None) -
     # Build the pipeline, forwarding query_table only where the factory supports it.
     pipeline_kwargs = {}
     if plat.accepts_table and query_table:
-        pipeline_kwargs["query_table"] = query_table.strip()
+        pipeline_kwargs["query_table"] = query_table
 
     try:
         pipeline = plat.pipeline(**pipeline_kwargs) if plat.pipeline else None

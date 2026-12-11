@@ -49,6 +49,16 @@ TRUST_PROXY: bool = _bool("SIGMAFORGE_TRUST_PROXY", False)
 _cors = os.environ.get("SIGMAFORGE_CORS_ORIGINS", "").strip()
 CORS_ORIGINS: list[str] = [o.strip() for o in _cors.split(",") if o.strip()]
 
+# --- Host header allowlist (DNS-rebinding protection) ------------------------
+# Comma-separated hostnames the app answers for. A web page that rebinds its
+# own domain to 127.0.0.1 still sends its own name in the Host header, so
+# refusing unknown hosts keeps it from talking to a local instance.
+# Set to your public hostname(s) when deploying, or "*" to disable the check.
+_hosts = os.environ.get("SIGMAFORGE_ALLOWED_HOSTS", "localhost,127.0.0.1,::1").strip()
+ALLOWED_HOSTS: frozenset[str] = frozenset(
+    h.strip().lower().strip("[]") for h in _hosts.split(",") if h.strip()
+)
+
 # --- Error verbosity ---------------------------------------------------------
 # When False (default for public), 500s return a generic message with no internals.
 DEBUG_ERRORS: bool = _bool("SIGMAFORGE_DEBUG_ERRORS", False)

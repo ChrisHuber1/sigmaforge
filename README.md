@@ -37,6 +37,9 @@ and the dependencies into this folder, then starts the app and opens
 <http://127.0.0.1:8807>. Later runs start immediately. Press Ctrl+C to stop.
 
 - Works on any Ubuntu release from 20.04 up, regardless of the system Python.
+- Downloads are integrity-checked: the `uv` tool is a pinned release verified by
+  SHA-256, and every Python package is installed from `requirements.lock` with
+  hash checking.
 - Nothing is installed system-wide and `sudo` is not needed (unless the machine
   has neither `curl` nor `wget`). To uninstall, delete the folder.
 - Click **Load example**, pick a platform, and press **Translate** to try it.
@@ -47,7 +50,7 @@ Requires Python 3.13 on `PATH`. From the repo folder:
 
 ```bat
 py -3.13 -m venv venv
-venv\Scripts\pip install -r requirements.txt
+venv\Scripts\pip install --require-hashes -r requirements.lock
 run.bat
 ```
 
@@ -59,7 +62,7 @@ If you would rather manage Python yourself (3.13 required):
 
 ```bash
 python3.13 -m venv venv
-venv/bin/pip install -r requirements.txt          # Windows: venv\Scripts\pip
+venv/bin/pip install --require-hashes -r requirements.lock   # Windows: venv\Scripts\pip
 venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8807
 ```
 
@@ -68,11 +71,14 @@ venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8807
 ```bash
 docker build -t sigmaforge .
 docker run -p 8807:8807 \
+  -e SIGMAFORGE_ALLOWED_HOSTS=sigma.example.com \
   -e SIGMAFORGE_CORS_ORIGINS=https://sigma.example.com \
   -e SIGMAFORGE_TRUST_PROXY=1 \
   sigmaforge
 ```
 
+The app only answers for `localhost` / `127.0.0.1` unless `SIGMAFORGE_ALLOWED_HOSTS`
+names the hostname(s) or IP it is reached by; other requests get HTTP 400.
 Runs as a non-root user with a healthcheck. Terminate TLS and set request
 timeouts at a reverse proxy in front of it (see `SECURITY.md`).
 
@@ -91,6 +97,7 @@ for local use:
 | `SIGMAFORGE_CONVERT_TIMEOUT_S` | `10` | Per-conversion timeout (secondary backstop) |
 | `SIGMAFORGE_RATE_PER_MIN` | `60` | Per-IP request budget (`0` disables) |
 | `SIGMAFORGE_TRUST_PROXY` | `false` | Read client IP from rightmost `X-Forwarded-For` (single trusted proxy only) |
+| `SIGMAFORGE_ALLOWED_HOSTS` | `localhost,127.0.0.1,::1` | Host headers the app answers for (`*` disables the check) |
 | `SIGMAFORGE_CORS_ORIGINS` | *(none)* | Comma-separated allowed origins |
 | `SIGMAFORGE_DEBUG_ERRORS` | `false` | Show internal error detail (dev only) |
 

@@ -11,6 +11,7 @@ Security posture (see SECURITY.md):
   * Conversions run under a wall-clock timeout.
   * Untrusted YAML is parsed with yaml.safe_load (no code execution).
   * Errors are sanitized by default (no stack traces / paths leaked).
+  * Host header allowlist (localhost by default) blocks DNS-rebinding access.
   * Optional per-IP rate limiting and CORS lockdown via env (config.py).
 """
 from __future__ import annotations
@@ -156,8 +157,26 @@ class BodySizeLimitMiddleware:
         await send({"type": "http.response.body", "body": body})
 
 
+def _host_allowed(host_header: str | None) -> bool:
+    """True if the request's Host header names a host this app answers for."""
+    if "*" in config.ALLOWED_HOSTS:
+        return True
+    if not host_header:
+        return False
+    host = host_header.strip().lower()
+    if host.startswith("["):                 # IPv6 literal: [::1]:8807
+        host = host[1:].split("]", 1)[0]
+    else:
+        host = host.split(":", 1)[0]
+    return host in config.ALLOWED_HOSTS
+
+
 @app.middleware("http")
 async def guard(request: Request, call_next):
+    # Refuse unknown Host headers (blocks DNS-rebinding access to a local instance).
+    if not _host_allowed(request.headers.get("host")):
+        return JSONResponse(status_code=400, content={"error": "Invalid Host header."})
+
     # Per-IP rate limiting for API calls (skip static assets).
     if config.RATE_PER_MIN > 0 and request.url.path.startswith("/api/"):
         ip = _client_ip(request)
