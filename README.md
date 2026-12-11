@@ -24,21 +24,43 @@ its backend plugins, so conversions stay accurate and maintained by the Sigma co
 > its own pinned virtualenv and proxy to it; the `PLATFORMS` registry makes adding a
 > remote target straightforward.
 
-## Quick start (Windows, local)
+## Quick start (Linux / macOS)
+
+```bash
+git clone https://github.com/ChrisHuber1/sigmaforge.git
+cd sigmaforge
+./start.sh
+```
+
+The first run takes a minute or two: `start.sh` downloads a private Python 3.13
+and the dependencies into this folder, then starts the app and opens
+<http://127.0.0.1:8807>. Later runs start immediately. Press Ctrl+C to stop.
+
+- Works on any Ubuntu release from 20.04 up, regardless of the system Python.
+- Nothing is installed system-wide and `sudo` is not needed (unless the machine
+  has neither `curl` nor `wget`). To uninstall, delete the folder.
+- Click **Load example**, pick a platform, and press **Translate** to try it.
+
+## Quick start (Windows)
+
+Requires Python 3.13 on `PATH`. From the repo folder:
 
 ```bat
-:: from projects\sigmaforge
+py -3.13 -m venv venv
+venv\Scripts\pip install -r requirements.txt
 run.bat
 ```
 
 Then open <http://127.0.0.1:8807>.
 
-## Quick start (any OS)
+## Manual setup (any OS)
+
+If you would rather manage Python yourself (3.13 required):
 
 ```bash
 python3.13 -m venv venv
-venv/Scripts/pip install -r requirements.txt      # Linux/mac: venv/bin/pip
-venv/Scripts/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8807
+venv/bin/pip install -r requirements.txt          # Windows: venv\Scripts\pip
+venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8807
 ```
 
 ## Docker
